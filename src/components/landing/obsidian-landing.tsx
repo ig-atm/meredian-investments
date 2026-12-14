@@ -137,7 +137,7 @@ export function ObsidianLanding({
               {/* Bold Headline */}
               <h1 className="text-4xl leading-[1.08] font-bold tracking-tight text-white sm:text-5xl lg:text-6xl">
                 Smart Capital.{" "}
-                <span className="font-extrabold text-zinc-400">
+                <span className="font-serif font-medium italic text-white">
                   Instant Liquidity.
                 </span>
               </h1>
@@ -210,7 +210,10 @@ export function ObsidianLanding({
                   10 Progressive Tiers • ₹100 to ₹25L+
                 </span>
                 <h2 className="text-2xl font-bold tracking-tight text-zinc-50 sm:text-3xl">
-                  Curated Investment Packages
+                  Curated Investment{" "}
+                  <span className="font-serif font-medium italic text-zinc-200">
+                    Packages
+                  </span>
                 </h2>
                 <p className="max-w-2xl text-sm text-zinc-400 sm:text-base">
                   Filter by capital bracket or enter your deposit amount below to automatically match
@@ -244,7 +247,10 @@ export function ObsidianLanding({
                 Onboarding &amp; Settlement Flow
               </span>
               <h2 className="text-2xl font-bold tracking-tight text-zinc-50 sm:text-3xl">
-                How It Works
+                How It{" "}
+                <span className="font-serif font-medium italic text-zinc-200">
+                  Works
+                </span>
               </h2>
               <p className="text-sm text-zinc-400 sm:text-base">
                 From verified KYC onboarding to bank/UPI funding and automated return tracking in
@@ -294,7 +300,10 @@ export function ObsidianLanding({
                   Security, Custody &amp; Compliance
                 </span>
                 <h2 className="text-2xl font-bold tracking-tight text-zinc-50 sm:text-3xl">
-                  Institutional safeguards at every layer.
+                  Institutional safeguards{" "}
+                  <span className="font-serif font-medium italic text-zinc-200">
+                    at every layer.
+                  </span>
                 </h2>
                 <p className="text-sm text-zinc-400 sm:text-base">
                   Segregated client ledger accounting, cryptographic payment verification, and

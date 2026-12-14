@@ -114,7 +114,10 @@ export function TieredPlansShowcase({
                 <span className="flex size-7 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-100">
                   <Sparkles className="size-3.5" />
                 </span>
-                Amount-to-Tier Live Calculator
+                <span className="font-serif text-base font-medium italic text-zinc-50">
+                  Amount-to-Tier
+                </span>{" "}
+                Live Calculator
               </label>
               <span className="font-mono text-xs text-zinc-400 tabular-nums">
                 ₹100 – ₹25,00,000+
@@ -181,7 +184,10 @@ export function TieredPlansShowcase({
                   Matched Tier
                 </p>
                 <p className="mt-1 text-base font-semibold text-zinc-50">
-                  Tier {matchedPlan.tierLevel} • {matchedPlan.name}
+                  Tier {matchedPlan.tierLevel} •{" "}
+                  <span className="font-serif font-medium italic">
+                    {matchedPlan.name}
+                  </span>
                 </p>
                 <span className="mt-1 inline-flex rounded-full border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-zinc-200">
                   {matchedPlan.badgeText}

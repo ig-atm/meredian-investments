@@ -9,11 +9,30 @@ export class PaymentConfigError extends Error {
   }
 }
 
+function isPlaceholderCredential(value?: string): boolean {
+  if (!value) return true;
+  const trimmed = value.trim();
+  if (!trimmed) return true;
+  const lower = trimmed.toLowerCase();
+  return (
+    lower.includes("your_") ||
+    lower.includes("replace") ||
+    lower.includes("placeholder")
+  );
+}
+
+export function isRazorpayConfigured(): boolean {
+  return (
+    !isPlaceholderCredential(process.env.RAZORPAY_KEY_ID) &&
+    !isPlaceholderCredential(process.env.RAZORPAY_KEY_SECRET)
+  );
+}
+
 export function getRazorpayCredentials(): { keyId: string; keySecret: string } {
   const keyId = process.env.RAZORPAY_KEY_ID?.trim();
   const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
 
-  if (!keyId || !keySecret) {
+  if (!keyId || !keySecret || !isRazorpayConfigured()) {
     throw new PaymentConfigError(
       "Razorpay merchant credentials (RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET) are not configured."
     );

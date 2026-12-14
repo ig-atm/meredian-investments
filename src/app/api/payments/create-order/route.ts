@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
@@ -12,7 +13,13 @@ import {
   guardErrorResponse,
   requireVerifiedClient,
 } from "@/lib/guards";
-import { PaymentConfigError, getRazorpayClient } from "@/lib/razorpay";
+import { sendDepositConfirmedEmail } from "@/lib/notifications";
+import {
+  PaymentConfigError,
+  getRazorpayClient,
+  isRazorpayConfigured,
+} from "@/lib/razorpay";
+import { settleDemoDeposit } from "@/lib/services/finance";
 import { createOrderSchema } from "@/lib/validations/finance";
 
 export async function POST(request: Request) {
@@ -87,6 +94,52 @@ export async function POST(request: Request) {
         ? Math.round(body.amount * 100)
         : Number(amountPaise);
 
+    // Demo Mode: bypass external Razorpay API when live keys are not configured
+    if (!isRazorpayConfigured()) {
+      const demoOrderId = `demo_ord_${Date.now().toString(36)}_${crypto
+        .randomBytes(4)
+        .toString("hex")}`;
+      const demoPaymentId = `demo_pay_${crypto.randomBytes(6).toString("hex")}`;
+
+      const settled = await settleDemoDeposit({
+        userId: user.id,
+        planId: plan.id,
+        amountPaise,
+        orderId: demoOrderId,
+        paymentId: demoPaymentId,
+      });
+
+      if (settled.notify) {
+        try {
+          await sendDepositConfirmedEmail(settled.notify);
+        } catch (emailErr) {
+          console.error("Failed to send demo deposit confirmation email:", emailErr);
+        }
+      }
+
+      return NextResponse.json(
+        serializeBigInt({
+          demoMode: true,
+          settled: true,
+          orderId: demoOrderId,
+          paymentId: demoPaymentId,
+          transactionId: settled.transactionId,
+          positionId: settled.positionId,
+          amount: amountSubunits,
+          currency,
+          plan: {
+            id: plan.id,
+            name: plan.name,
+          },
+          prefill: {
+            name: user.name ?? "",
+            email: user.email,
+          },
+        }),
+        { status: 201 }
+      );
+    }
+
     let razorpay;
     try {
       razorpay = getRazorpayClient();
@@ -140,6 +193,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json(
       serializeBigInt({
+        demoMode: false,
+        settled: false,
         orderId: gatewayOrder.id,
         transactionId: transaction.id,
         amount: gatewayOrder.amount,

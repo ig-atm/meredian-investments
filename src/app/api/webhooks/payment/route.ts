@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { formatInr } from "@/lib/format";
 import { sendDepositConfirmedEmail } from "@/lib/notifications";
 import { verifyRazorpayWebhookSignature } from "@/lib/razorpay";
+import { settleExistingDepositTransaction } from "@/lib/services/finance";
 
 const webhookPayloadSchema = z.object({
   event: z.string().min(1),
@@ -109,139 +108,41 @@ export async function POST(request: Request) {
     );
   }
 
-  const result = await prisma.$transaction(
-    async (tx) => {
-      const existingTx = await tx.transaction.findUnique({
-        where: { gatewayOrderId: orderId },
-      });
+  if (isFailure) {
+    const existingTx = await prisma.transaction.findUnique({
+      where: { gatewayOrderId: orderId },
+      select: { id: true },
+    });
 
-      if (!existingTx) {
-        return { outcome: "NOT_FOUND" as const };
-      }
-
-      if (isFailure) {
-        const failedUpdate = await tx.transaction.updateMany({
-          where: { id: existingTx.id, status: "PENDING" },
-          data: {
-            status: "FAILED",
-            gatewayPaymentId: paymentId ?? undefined,
-          },
-        });
-
-        return {
-          outcome:
-            failedUpdate.count === 0 ? ("IDEMPOTENT" as const) : ("FAILED" as const),
-          transactionId: existingTx.id,
-        };
-      }
-
-      const claimed = await tx.transaction.updateMany({
-        where: { id: existingTx.id, status: "PENDING" },
-        data: {
-          status: "COMPLETED",
-          gatewayPaymentId: paymentId ?? undefined,
-        },
-      });
-
-      if (claimed.count === 0) {
-        return {
-          outcome: "IDEMPOTENT" as const,
-          transactionId: existingTx.id,
-        };
-      }
-
-      const resolvedPlanId = existingTx.planId ?? notes?.planId ?? null;
-      if (!resolvedPlanId) {
-        throw new Error(`Unable to resolve investment plan for order ${orderId}`);
-      }
-
-      const plan = await tx.investmentPlan.findUniqueOrThrow({
-        where: { id: resolvedPlanId },
-      });
-
-      const creditPaise = existingTx.amountPaise;
-      const nextPayoutAt = new Date(Date.now() + plan.settlementMinutes * 60_000);
-
-      const existingPosition = await tx.portfolioPosition.findFirst({
-        where: {
-          userId: existingTx.userId,
-          planId: resolvedPlanId,
-          status: "ACTIVE",
-        },
-        orderBy: { startedAt: "desc" },
-      });
-
-      let positionId: string;
-      if (existingPosition) {
-        const updated = await tx.portfolioPosition.update({
-          where: { id: existingPosition.id },
-          data: {
-            principalPaise: { increment: creditPaise },
-          },
-        });
-        positionId = updated.id;
-      } else {
-        const created = await tx.portfolioPosition.create({
-          data: {
-            userId: existingTx.userId,
-            planId: resolvedPlanId,
-            principalPaise: creditPaise,
-            totalEarnedPaise: 0n,
-            status: "ACTIVE",
-            nextPayoutAt,
-          },
-        });
-        positionId = created.id;
-      }
-
-      const wallet = await tx.wallet.upsert({
-        where: { userId: existingTx.userId },
-        update: {
-          investedPrincipal: { increment: creditPaise },
-        },
-        create: {
-          userId: existingTx.userId,
-          investedPrincipal: creditPaise,
-          accruedReturns: 0n,
-          availableToWithdraw: 0n,
-        },
-      });
-
-      await tx.ledgerEntry.create({
-        data: {
-          userId: existingTx.userId,
-          entryType: "CREDIT_DEPOSIT",
-          amountPaise: creditPaise,
-          balanceAfterPaise: wallet.investedPrincipal + wallet.availableToWithdraw,
-          description: `Deposit settled for Tier ${plan.tierLevel} (${plan.name})`,
-        },
-      });
-
-      const user = await tx.user.findUnique({
-        where: { id: existingTx.userId },
-        select: { name: true, email: true },
-      });
-
-      return {
-        outcome: "CREDITED" as const,
-        transactionId: existingTx.id,
-        positionId,
-        notify: user
-          ? {
-              to: user.email,
-              investorName: user.name ?? user.email,
-              planName: plan.name,
-              tierLevel: plan.tierLevel,
-              amountFormatted: formatInr(Number(creditPaise) / 100),
-              orderId,
-            }
-          : null,
-      };
-    },
-    {
-      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+    if (!existingTx) {
+      return NextResponse.json(
+        { error: "Transaction not found for gateway order." },
+        { status: 404 }
+      );
     }
-  );
+
+    const failedUpdate = await prisma.transaction.updateMany({
+      where: { id: existingTx.id, status: "PENDING" },
+      data: {
+        status: "FAILED",
+        gatewayPaymentId: paymentId ?? undefined,
+      },
+    });
+
+    return NextResponse.json({
+      received: true,
+      event,
+      outcome: failedUpdate.count === 0 ? "IDEMPOTENT" : "FAILED",
+      idempotent: failedUpdate.count === 0,
+      transactionId: existingTx.id,
+    });
+  }
+
+  const result = await settleExistingDepositTransaction({
+    orderId,
+    paymentId,
+    fallbackPlanId: notes?.planId ?? null,
+  });
 
   if (result.outcome === "NOT_FOUND") {
     return NextResponse.json(
@@ -250,8 +151,12 @@ export async function POST(request: Request) {
     );
   }
 
-  if (result.outcome === "CREDITED" && "notify" in result && result.notify) {
-    await sendDepositConfirmedEmail(result.notify);
+  if (result.outcome === "CREDITED" && result.notify) {
+    try {
+      await sendDepositConfirmedEmail(result.notify);
+    } catch (emailErr) {
+      console.error("Failed to send deposit confirmation email:", emailErr);
+    }
   }
 
   return NextResponse.json({

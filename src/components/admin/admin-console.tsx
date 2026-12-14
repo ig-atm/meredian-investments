@@ -83,7 +83,8 @@ export function AdminConsole({
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2.5">
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-            Administrator Console
+            Administrator{" "}
+            <span className="font-serif font-medium italic">Console</span>
           </h1>
           <Badge>ADMIN ONLY</Badge>
         </div>

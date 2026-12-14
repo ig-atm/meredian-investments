@@ -7,7 +7,7 @@ import { SignOutButton } from "@/components/auth/sign-out-button";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 
 export async function SiteHeader() {
-  const session = await auth();
+  const session = await auth().catch(() => null);
   const user = session?.user;
 
   return (
@@ -18,12 +18,17 @@ export async function SiteHeader() {
             <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
               <Landmark className="size-4" />
             </span>
-            <span>Meridian Capital</span>
+            <span>
+              Meridian{" "}
+              <span className="font-serif font-normal italic text-muted-foreground">
+                Capital
+              </span>
+            </span>
           </Link>
 
           <nav className="hidden items-center gap-1 text-sm md:flex">
             <Button variant="ghost" size="sm" asChild>
-              <Link href="/#investment-plans">Strategies</Link>
+              <Link href="/#packages">Strategies</Link>
             </Button>
             <Button variant="ghost" size="sm" asChild>
               <Link href="/#how-it-works">How It Works</Link>

@@ -54,7 +54,10 @@ export function LandingNavbar({
             </svg>
           </span>
           <span className="text-base font-semibold tracking-tight text-zinc-50">
-            Meridian <span className="font-normal text-zinc-400">Capital</span>
+            Meridian{" "}
+            <span className="font-serif font-normal italic text-zinc-300">
+              Capital
+            </span>
           </span>
         </Link>
 

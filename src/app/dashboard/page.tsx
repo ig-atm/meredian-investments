@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { isRazorpayConfigured } from "@/lib/razorpay";
 import { ClientDashboard } from "@/components/dashboard/client-dashboard";
 import type {
   SerializedPlan,
@@ -181,6 +182,7 @@ export default async function ClientDashboardPage({
       plans={serializedPlans}
       initialPlanId={initialPlanId}
       initialAmountInr={initialAmountInr}
+      demoPaymentMode={!isRazorpayConfigured()}
     />
   );
 }

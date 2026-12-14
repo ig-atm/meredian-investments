@@ -160,7 +160,10 @@ export function HeroPortfolioPreview() {
             <span className="size-2 rounded-full bg-white" />
             <div>
               <p className="text-xs font-semibold text-zinc-50">
-                Tier 4 • Wealth Accelerator
+                Tier 4 •{" "}
+                <span className="font-serif text-sm font-medium italic">
+                  Wealth Accelerator
+                </span>
               </p>
               <p className="text-[11px] text-zinc-500">
                 Active Mandate • Auto-Compounding

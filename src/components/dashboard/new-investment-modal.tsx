@@ -53,6 +53,7 @@ interface NewInvestmentModalProps {
   kycStatus: KycStatus;
   initialPlanId?: string;
   initialAmountInr?: number;
+  demoMode?: boolean;
   onSuccess?: (message: string) => void;
 }
 
@@ -85,6 +86,7 @@ export function NewInvestmentModal({
   kycStatus,
   initialPlanId,
   initialAmountInr,
+  demoMode = false,
   onSuccess,
 }: NewInvestmentModalProps) {
   const router = useRouter();
@@ -160,6 +162,9 @@ export function NewInvestmentModal({
 
   const projectedGain = React.useMemo(() => {
     if (!selectedPlan || !isAmountNumeric) return 0;
+    if (selectedPlan.lockInMonths <= 0) {
+      return parsedAmount * (selectedPlan.expectedRoiPercent / 100);
+    }
     const years = selectedPlan.lockInMonths / 12;
     return parsedAmount * (Math.pow(1 + selectedPlan.expectedRoiPercent / 100, years) - 1);
   }, [selectedPlan, isAmountNumeric, parsedAmount]);
@@ -261,6 +266,16 @@ export function NewInvestmentModal({
         return;
       }
 
+      if (payload.demoMode && payload.settled) {
+        const msg = `Demo deposit settled for Tier ${selectedPlan.tierLevel} (${selectedPlan.name}) · ${formatCurrency(parsedAmount, currency)}.`;
+        setStatusMessage(msg);
+        onSuccess?.(msg);
+        setIsSubmitting(false);
+        setOpen(false);
+        router.refresh();
+        return;
+      }
+
       const scriptLoaded = await loadRazorpayCheckoutScript();
       if (!scriptLoaded || !window.Razorpay || !payload.keyId) {
         router.refresh();
@@ -340,6 +355,16 @@ export function NewInvestmentModal({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {demoMode && isKycVerified && (
+            <Alert className="border-border bg-muted/40 text-foreground">
+              <Sparkles className="size-4" />
+              <AlertDescription>
+                <strong>Demo Settlement Active:</strong> Razorpay gateway is bypassed. Confirmed
+                deposits credit your live portfolio and ledger immediately.
+              </AlertDescription>
+            </Alert>
+          )}
+
           {!isKycVerified && (
             <Alert variant="destructive">
               <ShieldAlert className="size-4" />
@@ -466,19 +491,26 @@ export function NewInvestmentModal({
                   Projected Returns Preview
                 </span>
                 <span className="font-mono text-xs font-medium tabular-nums">
-                  {selectedPlan.expectedRoiPercent.toFixed(1)}% Target Annual ROI
+                  {selectedPlan.expectedRoiPercent.toFixed(1)}%{" "}
+                  {selectedPlan.lockInMonths > 0 ? "Target Annual ROI" : "Cycle Yield"}
                 </span>
               </div>
 
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div>
-                  <p className="text-xs text-muted-foreground">Estimated Yield</p>
+                  <p className="text-xs text-muted-foreground">
+                    {selectedPlan.lockInMonths > 0
+                      ? "Estimated Yield"
+                      : `Est. Yield (${selectedPlan.payoutFrequency})`}
+                  </p>
                   <p className="mt-0.5 font-mono text-base font-semibold text-foreground tabular-nums">
                     +{formatCurrency(projectedGain, currency)}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground">Projected Maturity Value</p>
+                  <p className="text-xs text-muted-foreground">
+                    {selectedPlan.lockInMonths > 0 ? "Projected Maturity Value" : "Cycle Payout Value"}
+                  </p>
                   <p className="mt-0.5 font-mono text-base font-semibold tabular-nums">
                     {formatCurrency(projectedMaturityValue, currency)}
                   </p>
@@ -486,7 +518,11 @@ export function NewInvestmentModal({
               </div>
 
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-2.5 text-xs text-muted-foreground">
-                <span>Lock-in End Date: {formatDate(maturityDate)}</span>
+                <span>
+                  {selectedPlan.lockInMonths > 0
+                    ? `Lock-in End Date: ${formatDate(maturityDate)}`
+                    : "Lock-In: 0 Days (Instant Liquidity)"}
+                </span>
                 <span className="font-mono tabular-nums">
                   Default View: {displayCurrency}
                 </span>
@@ -511,12 +547,12 @@ export function NewInvestmentModal({
               {isSubmitting ? (
                 <>
                   <Loader2 className="size-4 animate-spin" />
-                  Creating Gateway Order...
+                  {demoMode ? "Settling Demo Deposit..." : "Creating Gateway Order..."}
                 </>
               ) : (
                 <>
                   <CreditCard className="size-4" />
-                  Proceed to Razorpay
+                  {demoMode ? "Confirm Demo Deposit" : "Proceed to Razorpay"}
                 </>
               )}
             </Button>

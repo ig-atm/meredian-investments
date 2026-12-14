@@ -21,22 +21,16 @@ import { Separator } from "@/components/ui/separator";
 
 const DEMO_ACCOUNTS = [
   {
-    label: "Admin",
-    email: "admin@meridiancapital.io",
-    password: "AdminPass123!",
-    hint: "ADMIN · VERIFIED",
-  },
-  {
-    label: "Client 1",
+    label: "Client",
     email: "alex.morgan@example.com",
     password: "ClientPass123!",
     hint: "CLIENT · VERIFIED",
   },
   {
-    label: "Client 2",
-    email: "priya.nair@example.com",
-    password: "ClientPass123!",
-    hint: "CLIENT · PENDING KYC",
+    label: "Admin",
+    email: "admin@meridiancapital.io",
+    password: "AdminPass123!",
+    hint: "ADMIN · VERIFIED",
   },
 ] as const;
 
@@ -160,7 +154,7 @@ export function LoginForm() {
         <Separator />
         <div className="w-full space-y-2">
           <p className="text-xs font-medium text-muted-foreground">
-            Seeded local development accounts (click to autofill):
+            Demo accounts (click to autofill):
           </p>
           <div className="grid gap-1.5">
             {DEMO_ACCOUNTS.map((account) => (

@@ -34,6 +34,7 @@ interface ClientDashboardProps {
   plans: SerializedPlan[];
   initialPlanId?: string;
   initialAmountInr?: number;
+  demoPaymentMode?: boolean;
 }
 
 export function ClientDashboard({
@@ -43,6 +44,7 @@ export function ClientDashboard({
   plans,
   initialPlanId,
   initialAmountInr,
+  demoPaymentMode = false,
 }: ClientDashboardProps) {
   const [displayCurrency, setDisplayCurrency] = React.useState<DisplayCurrency>("USD");
   const [depositSuccessMessage, setDepositSuccessMessage] = React.useState<string | null>(
@@ -74,7 +76,8 @@ export function ClientDashboard({
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-              Client Portfolio
+              Client{" "}
+              <span className="font-serif font-medium italic">Portfolio</span>
             </h1>
             <Badge
               variant={user.kycStatus === "VERIFIED" ? "default" : "secondary"}
@@ -129,6 +132,7 @@ export function ClientDashboard({
             kycStatus={user.kycStatus}
             initialPlanId={initialPlanId}
             initialAmountInr={initialAmountInr}
+            demoMode={demoPaymentMode}
             onSuccess={(msg) => setDepositSuccessMessage(msg)}
           />
         </div>
