@@ -23,13 +23,13 @@ const DEMO_ACCOUNTS = [
   {
     label: "Client",
     email: "alex.morgan@example.com",
-    password: "ClientPass123!",
+    password: "atharva",
     hint: "CLIENT · VERIFIED",
   },
   {
     label: "Admin",
     email: "admin@meridiancapital.io",
-    password: "AdminPass123!",
+    password: "atharva",
     hint: "ADMIN · VERIFIED",
   },
 ] as const;

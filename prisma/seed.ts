@@ -7,13 +7,13 @@ async function main() {
   console.log("Seeding database with paise-denominated BigInt models...");
 
   const [adminPasswordHash, clientPasswordHash] = await Promise.all([
-    bcrypt.hash("AdminPass123!", 10),
-    bcrypt.hash("ClientPass123!", 10),
+    bcrypt.hash("atharva", 10),
+    bcrypt.hash("atharva", 10),
   ]);
 
   const admin = await prisma.user.upsert({
     where: { email: "admin@meridiancapital.io" },
-    update: {},
+    update: { passwordHash: adminPasswordHash },
     create: {
       email: "admin@meridiancapital.io",
       name: "Elena Vance",
@@ -36,7 +36,7 @@ async function main() {
 
   const client = await prisma.user.upsert({
     where: { email: "alex.morgan@example.com" },
-    update: {},
+    update: { passwordHash: clientPasswordHash },
     create: {
       email: "alex.morgan@example.com",
       name: "Alex Morgan",

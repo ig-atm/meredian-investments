@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "rm -rf .next && npx prisma generate && next dev",
+    "dev": "rm -rf .next && node scripts/dev-prepare.mjs && next dev",
     "build": "npx prisma generate && next build",
     "vercel-build": "npx prisma migrate deploy && npx prisma db seed && npx prisma generate && next build",
     "start": "next start",
