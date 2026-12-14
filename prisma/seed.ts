@@ -13,12 +13,7 @@ async function main() {
 
   const admin = await prisma.user.upsert({
     where: { email: "admin@meridiancapital.io" },
-    update: {
-      name: "Elena Vance",
-      role: UserRole.ADMIN,
-      kycStatus: KycStatus.VERIFIED,
-      passwordHash: adminPasswordHash,
-    },
+    update: {},
     create: {
       email: "admin@meridiancapital.io",
       name: "Elena Vance",
@@ -41,12 +36,7 @@ async function main() {
 
   const client = await prisma.user.upsert({
     where: { email: "alex.morgan@example.com" },
-    update: {
-      name: "Alex Morgan",
-      role: UserRole.CLIENT,
-      kycStatus: KycStatus.VERIFIED,
-      passwordHash: clientPasswordHash,
-    },
+    update: {},
     create: {
       email: "alex.morgan@example.com",
       name: "Alex Morgan",

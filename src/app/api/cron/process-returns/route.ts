@@ -52,9 +52,14 @@ export async function POST(request: Request) {
         status: "ACTIVE",
         nextPayoutAt: { lte: now },
       },
-      orderBy: { nextPayoutAt: "asc" },
+      orderBy: [{ nextPayoutAt: "asc" }, { id: "asc" }],
       take: BATCH_LIMIT,
-      include: {
+      select: {
+        id: true,
+        userId: true,
+        planId: true,
+        principalPaise: true,
+        nextPayoutAt: true,
         plan: {
           select: {
             id: true,

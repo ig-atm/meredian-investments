@@ -42,12 +42,39 @@ export default async function ClientDashboardPage({
     }),
     prisma.portfolioPosition.findMany({
       where: { userId: session.user.id },
-      include: { plan: true },
       orderBy: { startedAt: "desc" },
+      select: {
+        id: true,
+        planId: true,
+        principalPaise: true,
+        totalEarnedPaise: true,
+        startedAt: true,
+        status: true,
+        plan: {
+          select: {
+            id: true,
+            tierLevel: true,
+            name: true,
+            cycleRoiBps: true,
+            minAmountPaise: true,
+            maxAmountPaise: true,
+            badgeText: true,
+            settlementMinutes: true,
+          },
+        },
+      },
     }),
     prisma.transaction.findMany({
       where: { userId: session.user.id },
-      include: {
+      take: 250,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: {
+        id: true,
+        type: true,
+        amountPaise: true,
+        gatewayOrderId: true,
+        status: true,
+        createdAt: true,
         plan: {
           select: {
             id: true,
@@ -58,10 +85,19 @@ export default async function ClientDashboardPage({
           },
         },
       },
-      orderBy: { createdAt: "desc" },
     }),
     prisma.investmentPlan.findMany({
       orderBy: { tierLevel: "asc" },
+      select: {
+        id: true,
+        tierLevel: true,
+        name: true,
+        cycleRoiBps: true,
+        minAmountPaise: true,
+        maxAmountPaise: true,
+        badgeText: true,
+        settlementMinutes: true,
+      },
     }),
   ]);
 

@@ -15,28 +15,51 @@ export default async function WithdrawPage() {
     redirect("/login?callbackUrl=/dashboard/withdraw");
   }
 
-  const [user, wallet, bankAccounts, withdrawalRequests] = await Promise.all([
-    prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { id: true, kycStatus: true },
-    }),
-    prisma.wallet.findUnique({
-      where: { userId: session.user.id },
-    }),
-    prisma.bankAccount.findMany({
-      where: { userId: session.user.id },
-      orderBy: { id: "desc" },
-    }),
-    prisma.withdrawalRequest.findMany({
-      where: { userId: session.user.id },
-      include: {
-        bankAccount: {
-          select: { bankName: true, accountNumber: true, ifscCode: true },
+  const [user, wallet, bankAccounts, withdrawalRequests, committedWithdrawalsAgg] =
+    await Promise.all([
+      prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { id: true, kycStatus: true },
+      }),
+      prisma.wallet.findUnique({
+        where: { userId: session.user.id },
+        select: { availableToWithdraw: true, investedPrincipal: true },
+      }),
+      prisma.bankAccount.findMany({
+        where: { userId: session.user.id },
+        orderBy: { id: "desc" },
+        select: {
+          id: true,
+          accountHolderName: true,
+          accountNumber: true,
+          ifscCode: true,
+          bankName: true,
+          isVerified: true,
         },
-      },
-      orderBy: { createdAt: "desc" },
-    }),
-  ]);
+      }),
+      prisma.withdrawalRequest.findMany({
+        where: { userId: session.user.id },
+        take: 50,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        select: {
+          id: true,
+          amountPaise: true,
+          status: true,
+          utrNumber: true,
+          createdAt: true,
+          bankAccount: {
+            select: { bankName: true, accountNumber: true, ifscCode: true },
+          },
+        },
+      }),
+      prisma.withdrawalRequest.aggregate({
+        where: {
+          userId: session.user.id,
+          status: { not: "REJECTED" },
+        },
+        _sum: { amountPaise: true },
+      }),
+    ]);
 
   if (!user) {
     redirect("/login");
@@ -44,9 +67,8 @@ export default async function WithdrawPage() {
 
   const availableWithdrawableInr = Number(wallet?.availableToWithdraw ?? 0n) / 100;
   const lockedActiveInr = Number(wallet?.investedPrincipal ?? 0n) / 100;
-  const committedWithdrawalsInr = withdrawalRequests
-    .filter((w) => w.status !== "REJECTED")
-    .reduce((sum, w) => sum + Number(w.amountPaise) / 100, 0);
+  const committedWithdrawalsInr =
+    Number(committedWithdrawalsAgg._sum.amountPaise ?? 0n) / 100;
 
   const balance = {
     unlockedMaturedInr: availableWithdrawableInr + committedWithdrawalsInr,

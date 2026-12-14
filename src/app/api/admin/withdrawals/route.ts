@@ -26,6 +26,12 @@ export async function GET(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const rawStatus = searchParams.get("status")?.trim() || null;
+    const cursor = searchParams.get("cursor")?.trim() || null;
+    const rawLimit = Number(searchParams.get("limit") ?? "50");
+    const limit =
+      Number.isFinite(rawLimit) && rawLimit >= 1
+        ? Math.min(200, Math.floor(rawLimit))
+        : 50;
     const status = parseWithdrawalStatus(rawStatus);
 
     if (rawStatus && !status) {
@@ -37,8 +43,17 @@ export async function GET(request: Request) {
 
     const rows = await prisma.withdrawalRequest.findMany({
       where: status ? { status } : undefined,
-      orderBy: { createdAt: "desc" },
-      include: {
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: limit + 1,
+      select: {
+        id: true,
+        userId: true,
+        bankAccountId: true,
+        amountPaise: true,
+        status: true,
+        utrNumber: true,
+        createdAt: true,
         user: {
           select: {
             id: true,
@@ -60,13 +75,26 @@ export async function GET(request: Request) {
       },
     });
 
-    const withdrawalRequests = rows.map((row) => ({
+    const hasMore = rows.length > limit;
+    const items = hasMore ? rows.slice(0, limit) : rows;
+    const nextCursor = hasMore ? items[items.length - 1]?.id ?? null : null;
+
+    const withdrawalRequests = items.map((row) => ({
       ...row,
       amountInr: paiseToInr(row.amountPaise),
       maskedAccountNumber: maskAccountNumber(row.bankAccount.accountNumber),
     }));
 
-    return NextResponse.json(serializeBigInt({ withdrawalRequests }));
+    return NextResponse.json(
+      serializeBigInt({
+        withdrawalRequests,
+        pagination: {
+          limit,
+          hasMore,
+          nextCursor,
+        },
+      })
+    );
   } catch (err) {
     const guardRes = guardErrorResponse(err);
     if (guardRes) return guardRes;

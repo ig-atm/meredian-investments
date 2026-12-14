@@ -22,73 +22,130 @@ export default async function AdminConsolePage() {
     redirect("/unauthorized");
   }
 
-  const [users, plans, positions, transactions, withdrawals, auditLogs] =
-    await Promise.all([
-      prisma.user.findMany({
-        orderBy: { createdAt: "asc" },
-        include: {
-          portfolioPositions: {
-            select: { principalPaise: true, totalEarnedPaise: true },
+  const [
+    users,
+    userPositionStats,
+    plans,
+    planPositionStats,
+    positions,
+    transactions,
+    withdrawals,
+    auditLogs,
+  ] = await Promise.all([
+    prisma.user.findMany({
+      orderBy: { createdAt: "asc" },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        kycStatus: true,
+        createdAt: true,
+      },
+    }),
+    prisma.portfolioPosition.groupBy({
+      by: ["userId"],
+      _count: { _all: true },
+      _sum: { principalPaise: true, totalEarnedPaise: true },
+    }),
+    prisma.investmentPlan.findMany({
+      orderBy: { tierLevel: "asc" },
+      select: {
+        id: true,
+        tierLevel: true,
+        name: true,
+        cycleRoiBps: true,
+        minAmountPaise: true,
+      },
+    }),
+    prisma.portfolioPosition.groupBy({
+      by: ["planId", "status"],
+      _count: { _all: true },
+      _sum: { principalPaise: true, totalEarnedPaise: true },
+    }),
+    prisma.portfolioPosition.findMany({
+      orderBy: { startedAt: "desc" },
+      take: 200,
+      select: {
+        id: true,
+        userId: true,
+        planId: true,
+        principalPaise: true,
+        totalEarnedPaise: true,
+        startedAt: true,
+        status: true,
+        user: { select: { name: true, email: true } },
+        plan: { select: { name: true } },
+      },
+    }),
+    prisma.transaction.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 200,
+      select: {
+        id: true,
+        userId: true,
+        type: true,
+        amountPaise: true,
+        gatewayOrderId: true,
+        gatewayPaymentId: true,
+        status: true,
+        createdAt: true,
+        user: { select: { name: true, email: true } },
+        plan: { select: { name: true } },
+      },
+    }),
+    prisma.withdrawalRequest.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 200,
+      select: {
+        id: true,
+        userId: true,
+        amountPaise: true,
+        status: true,
+        utrNumber: true,
+        createdAt: true,
+        user: { select: { name: true, email: true } },
+        bankAccount: {
+          select: {
+            bankName: true,
+            accountHolderName: true,
+            accountNumber: true,
+            ifscCode: true,
           },
-          _count: {
-            select: { portfolioPositions: true },
-          },
         },
-      }),
-      prisma.investmentPlan.findMany({
-        orderBy: { tierLevel: "asc" },
-        include: {
-          portfolioPositions: {
-            select: { principalPaise: true, totalEarnedPaise: true, status: true },
-          },
-        },
-      }),
-      prisma.portfolioPosition.findMany({
-        orderBy: { startedAt: "desc" },
-        include: {
-          user: { select: { name: true, email: true } },
-          plan: { select: { name: true } },
-        },
-      }),
-      prisma.transaction.findMany({
-        orderBy: { createdAt: "desc" },
-        include: {
-          user: { select: { name: true, email: true } },
-          plan: { select: { name: true } },
-        },
-      }),
-      prisma.withdrawalRequest.findMany({
-        orderBy: { createdAt: "desc" },
-        include: {
-          user: { select: { name: true, email: true } },
-          bankAccount: {
-            select: {
-              bankName: true,
-              accountHolderName: true,
-              accountNumber: true,
-              ifscCode: true,
-            },
-          },
-        },
-      }),
-      prisma.auditLog.findMany({
-        orderBy: { createdAt: "desc" },
-        take: 100,
-        include: {
-          actor: { select: { name: true, email: true } },
-        },
-      }),
-    ]);
+      },
+    }),
+    prisma.auditLog.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      select: {
+        id: true,
+        actorId: true,
+        action: true,
+        targetId: true,
+        metadata: true,
+        createdAt: true,
+        actor: { select: { name: true, email: true } },
+      },
+    }),
+  ]);
+
+  const userStatsById = new Map(
+    userPositionStats.map((stat) => [
+      stat.userId,
+      {
+        count: stat._count._all,
+        principalPaise: stat._sum.principalPaise ?? 0n,
+        earnedPaise: stat._sum.totalEarnedPaise ?? 0n,
+      },
+    ])
+  );
 
   const serializedUsers: AdminClientRecord[] = users.map((u) => {
-    const totalPrincipalInr = u.portfolioPositions.reduce(
-      (sum, p) => sum + Number(p.principalPaise) / 100,
-      0
-    );
-    const totalCurrentInr = u.portfolioPositions.reduce(
-      (sum, p) => sum + Number(p.principalPaise + p.totalEarnedPaise) / 100,
-      0
-    );
+    const stat = userStatsById.get(u.id);
+    const totalPrincipalInr = Number(stat?.principalPaise ?? 0n) / 100;
+    const totalCurrentInr =
+      Number((stat?.principalPaise ?? 0n) + (stat?.earnedPaise ?? 0n)) / 100;
     return {
       id: u.id,
       name: u.name,
@@ -101,18 +158,34 @@ export default async function AdminConsolePage() {
       kycSubmittedAt: null,
       emailVerified: null,
       createdAt: u.createdAt.toISOString(),
-      positionsCount: u._count.portfolioPositions,
+      positionsCount: stat?.count ?? 0,
       totalPrincipalUsd: totalPrincipalInr / 84.5,
       totalCurrentValueUsd: totalCurrentInr / 84.5,
     };
   });
 
+  const planStatsById = new Map<
+    string,
+    { activeCount: number; totalCount: number; activeAumPaise: bigint }
+  >();
+  for (const row of planPositionStats) {
+    const entry = planStatsById.get(row.planId) ?? {
+      activeCount: 0,
+      totalCount: 0,
+      activeAumPaise: 0n,
+    };
+    entry.totalCount += row._count._all;
+    if (row.status === "ACTIVE") {
+      entry.activeCount += row._count._all;
+      entry.activeAumPaise +=
+        (row._sum.principalPaise ?? 0n) + (row._sum.totalEarnedPaise ?? 0n);
+    }
+    planStatsById.set(row.planId, entry);
+  }
+
   const serializedPlans: AdminPlanRecord[] = plans.map((plan) => {
-    const active = plan.portfolioPositions.filter((p) => p.status === "ACTIVE");
-    const activeAumInr = active.reduce(
-      (sum, p) => sum + Number(p.principalPaise + p.totalEarnedPaise) / 100,
-      0
-    );
+    const stat = planStatsById.get(plan.id);
+    const activeAumInr = Number(stat?.activeAumPaise ?? 0n) / 100;
     return {
       id: plan.id,
       name: plan.name,
@@ -121,8 +194,8 @@ export default async function AdminConsolePage() {
       expectedRoiPercent: plan.cycleRoiBps / 100,
       lockInMonths: 0,
       minAmount: Number(plan.minAmountPaise) / 100,
-      activePositionsCount: active.length,
-      totalPositionsCount: plan.portfolioPositions.length,
+      activePositionsCount: stat?.activeCount ?? 0,
+      totalPositionsCount: stat?.totalCount ?? 0,
       activeAumUsd: activeAumInr / 84.5,
     };
   });

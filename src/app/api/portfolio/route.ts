@@ -8,15 +8,58 @@ export async function GET() {
     const session = await requireAuth();
 
     const [wallet, positions, transactions] = await Promise.all([
-      prisma.wallet.findUnique({ where: { userId: session.user.id } }),
+      prisma.wallet.findUnique({
+        where: { userId: session.user.id },
+        select: {
+          id: true,
+          userId: true,
+          investedPrincipal: true,
+          accruedReturns: true,
+          availableToWithdraw: true,
+          updatedAt: true,
+        },
+      }),
       prisma.portfolioPosition.findMany({
         where: { userId: session.user.id },
-        include: { plan: true },
         orderBy: { startedAt: "desc" },
+        select: {
+          id: true,
+          userId: true,
+          planId: true,
+          principalPaise: true,
+          totalEarnedPaise: true,
+          status: true,
+          startedAt: true,
+          lastPayoutAt: true,
+          nextPayoutAt: true,
+          plan: {
+            select: {
+              id: true,
+              tierLevel: true,
+              name: true,
+              cycleRoiBps: true,
+              settlementMinutes: true,
+              isInstantLiquidity: true,
+              badgeText: true,
+            },
+          },
+        },
       }),
       prisma.transaction.findMany({
         where: { userId: session.user.id },
-        orderBy: { createdAt: "desc" },
+        take: 100,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        select: {
+          id: true,
+          userId: true,
+          planId: true,
+          type: true,
+          amountPaise: true,
+          status: true,
+          gatewayOrderId: true,
+          gatewayPaymentId: true,
+          createdAt: true,
+        },
       }),
     ]);
 

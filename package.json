@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "rm -rf .next && npx prisma generate && next dev",
     "build": "npx prisma generate && next build --turbopack",
+    "vercel-build": "npx prisma migrate deploy && npx prisma db seed && npx prisma generate && next build --turbopack",
     "start": "next start",
     "lint": "eslint",
     "db:migrate": "prisma migrate dev",

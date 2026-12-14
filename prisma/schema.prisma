@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -64,6 +64,9 @@ model User {
   bankAccounts       BankAccount[]
   withdrawalRequests WithdrawalRequest[]
   auditLogs          AuditLog[]          @relation("AuditActor")
+
+  @@index([role, kycStatus, createdAt])
+  @@index([createdAt])
 }
 
 model Wallet {
@@ -107,7 +110,10 @@ model PortfolioPosition {
   plan InvestmentPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
 
   @@index([status, nextPayoutAt])
-  @@index([userId, status])
+  @@index([userId, status, nextPayoutAt])
+  @@index([userId, startedAt(sort: Desc)])
+  @@index([planId, status, startedAt])
+  @@index([startedAt(sort: Desc)])
 }
 
 model Transaction {
@@ -124,7 +130,11 @@ model Transaction {
   user User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   plan InvestmentPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
 
-  @@index([userId, createdAt])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([userId, type, status, createdAt])
+  @@index([type, status])
+  @@index([planId])
+  @@index([createdAt(sort: Desc)])
 }
 
 model LedgerEntry {
@@ -138,7 +148,8 @@ model LedgerEntry {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId, createdAt])
+  @@index([userId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([userId, entryType, createdAt(sort: Desc), id(sort: Desc)])
 }
 
 model BankAccount {
@@ -168,8 +179,10 @@ model WithdrawalRequest {
   user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   bankAccount BankAccount @relation(fields: [bankAccountId], references: [id], onDelete: Restrict)
 
-  @@index([userId, createdAt])
-  @@index([status])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@index([bankAccountId])
 }
 
 model AuditLog {
@@ -182,6 +195,7 @@ model AuditLog {
 
   actor User @relation("AuditActor", fields: [actorId], references: [id], onDelete: Cascade)
 
-  @@index([createdAt])
+  @@index([createdAt(sort: Desc)])
   @@index([actorId])
+  @@index([targetId, createdAt(sort: Desc)])
 }
