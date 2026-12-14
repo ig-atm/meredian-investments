@@ -1,0 +1,187 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CLIENT
+  ADMIN
+}
+
+enum KycStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum PositionStatus {
+  ACTIVE
+  CLOSED
+}
+
+enum TransactionType {
+  DEPOSIT
+  RETURN
+  WITHDRAWAL
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+enum LedgerEntryType {
+  CREDIT_DEPOSIT
+  CREDIT_RETURN
+  DEBIT_WITHDRAWAL
+}
+
+enum WithdrawalStatus {
+  PENDING
+  APPROVED
+  DISBURSED
+  REJECTED
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String?
+  passwordHash String?
+  role         UserRole  @default(CLIENT)
+  kycStatus    KycStatus @default(PENDING)
+  createdAt    DateTime  @default(now())
+
+  wallet             Wallet?
+  portfolioPositions PortfolioPosition[]
+  transactions       Transaction[]
+  ledgerEntries      LedgerEntry[]
+  bankAccounts       BankAccount[]
+  withdrawalRequests WithdrawalRequest[]
+  auditLogs          AuditLog[]          @relation("AuditActor")
+}
+
+model Wallet {
+  id                  String   @id @default(cuid())
+  userId              String   @unique
+  investedPrincipal   BigInt   @default(0)
+  accruedReturns      BigInt   @default(0)
+  availableToWithdraw BigInt   @default(0)
+  updatedAt           DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model InvestmentPlan {
+  id                 String  @id @default(cuid())
+  tierLevel          Int     @unique
+  name               String  @unique
+  minAmountPaise     BigInt
+  maxAmountPaise     BigInt?
+  cycleRoiBps        Int
+  settlementMinutes  Int
+  isInstantLiquidity Boolean @default(true)
+  badgeText          String
+
+  portfolioPositions PortfolioPosition[]
+  transactions       Transaction[]
+}
+
+model PortfolioPosition {
+  id               String         @id @default(cuid())
+  userId           String
+  planId           String
+  principalPaise   BigInt
+  totalEarnedPaise BigInt         @default(0)
+  status           PositionStatus @default(ACTIVE)
+  startedAt        DateTime       @default(now())
+  lastPayoutAt     DateTime?
+  nextPayoutAt     DateTime
+
+  user User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan InvestmentPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([status, nextPayoutAt])
+  @@index([userId, status])
+}
+
+model Transaction {
+  id               String            @id @default(cuid())
+  userId           String
+  planId           String?
+  type             TransactionType
+  amountPaise      BigInt
+  status           TransactionStatus @default(PENDING)
+  gatewayOrderId   String?           @unique
+  gatewayPaymentId String?           @unique
+  createdAt        DateTime          @default(now())
+
+  user User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan InvestmentPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+}
+
+model LedgerEntry {
+  id                String          @id @default(cuid())
+  userId            String
+  entryType         LedgerEntryType
+  amountPaise       BigInt
+  balanceAfterPaise BigInt
+  description       String
+  createdAt         DateTime        @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model BankAccount {
+  id                String  @id @default(cuid())
+  userId            String
+  accountHolderName String
+  accountNumber     String
+  ifscCode          String
+  bankName          String
+  isVerified        Boolean @default(false)
+
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  withdrawalRequests WithdrawalRequest[]
+
+  @@index([userId])
+}
+
+model WithdrawalRequest {
+  id            String           @id @default(cuid())
+  userId        String
+  bankAccountId String
+  amountPaise   BigInt
+  status        WithdrawalStatus @default(PENDING)
+  utrNumber     String?
+  createdAt     DateTime         @default(now())
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bankAccount BankAccount @relation(fields: [bankAccountId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@index([status])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String
+  action    String
+  targetId  String
+  metadata  Json
+  createdAt DateTime @default(now())
+
+  actor User @relation("AuditActor", fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([actorId])
+}
